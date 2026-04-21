@@ -10,7 +10,11 @@ export const initialPatients = [
     currentTray: 9,
     totalTrays: 24,
     trayChangeDays: 7,
+    lastAlignerIssued: 12,
     nextTray: "Apr 24",
+    nextTrayDate: "2026-04-24T00:00:00.000Z",
+    skippedDays: 0,
+    scheduleDelayDays: 0,
     wearTime: "21.8 hrs/day",
     balanceDue: 6800,
     dueDate: "Apr 28",
@@ -71,6 +75,13 @@ export const initialPatients = [
     ],
     status: "active",
     createdAt: "2026-04-01T09:00:00.000Z",
+    motivationCadence: "Twice weekly",
+    treatmentPlanImage:
+      "https://images.unsplash.com/photo-1588776814546-ec7e8d9f9c44?auto=format&fit=crop&w=1200&q=80",
+    milestones: [
+      { id: "m1", tray: 6, title: "Clinical review", reason: "IPR and attachment check", status: "upcoming" },
+      { id: "m2", tray: 12, title: "Recall visit", reason: "Review fit before next batch", status: "upcoming" },
+    ],
   },
   {
     id: "pt-002",
@@ -83,7 +94,11 @@ export const initialPatients = [
     currentTray: 4,
     totalTrays: 12,
     trayChangeDays: 7,
+    lastAlignerIssued: 6,
     nextTray: "Apr 23",
+    nextTrayDate: "2026-04-23T00:00:00.000Z",
+    skippedDays: 1,
+    scheduleDelayDays: 1,
     wearTime: "18.9 hrs/day",
     balanceDue: 2400,
     dueDate: "May 2",
@@ -144,6 +159,13 @@ export const initialPatients = [
     ],
     status: "active",
     createdAt: "2026-04-06T09:00:00.000Z",
+    motivationCadence: "Three times weekly",
+    treatmentPlanImage:
+      "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?auto=format&fit=crop&w=1200&q=80",
+    milestones: [
+      { id: "m1", tray: 5, title: "Review before tray 6", reason: "IPR and fit check", status: "upcoming" },
+      { id: "m2", tray: 6, title: "Collection visit", reason: "Pick up next aligner batch", status: "upcoming" },
+    ],
   },
   {
     id: "pt-003",
@@ -156,7 +178,11 @@ export const initialPatients = [
     currentTray: 14,
     totalTrays: 20,
     trayChangeDays: 7,
+    lastAlignerIssued: 16,
     nextTray: "Apr 26",
+    nextTrayDate: "2026-04-26T00:00:00.000Z",
+    skippedDays: 0,
+    scheduleDelayDays: 0,
     wearTime: "20.7 hrs/day",
     balanceDue: 0,
     dueDate: "Settled",
@@ -211,6 +237,13 @@ export const initialPatients = [
     ],
     status: "active",
     createdAt: "2026-04-09T09:00:00.000Z",
+    motivationCadence: "Weekly",
+    treatmentPlanImage:
+      "https://images.unsplash.com/photo-1588776814546-daab30f310ce?auto=format&fit=crop&w=1200&q=80",
+    milestones: [
+      { id: "m1", tray: 15, title: "Review visit", reason: "Chewie use and seating check", status: "upcoming" },
+      { id: "m2", tray: 16, title: "Recall appointment", reason: "Assess if additional trays are needed", status: "upcoming" },
+    ],
   },
 ];
 
@@ -258,6 +291,24 @@ export function buildPatientPriority(patient) {
   const hasMissingPhoto = patient.photos.some((photo) => photo.status === "Missing");
   const hasReviewPhoto = patient.photos.some((photo) => photo.status === "Review");
   const hasBalance = patient.balanceDue > 0;
+  const onLastIssuedAligner = patient.lastAlignerIssued && patient.currentTray >= patient.lastAlignerIssued;
+  const pendingMilestone = patient.milestones?.find((milestone) => milestone.tray <= patient.currentTray + 1 && milestone.status !== "done");
+
+  if (onLastIssuedAligner) {
+    return {
+      level: "urgent",
+      label: "Needs aligner supply",
+      reason: "Patient is on the last aligner currently issued.",
+    };
+  }
+
+  if (pendingMilestone) {
+    return {
+      level: "urgent",
+      label: "Milestone due",
+      reason: `${pendingMilestone.title}: ${pendingMilestone.reason}.`,
+    };
+  }
 
   if (hasMissingPhoto || patient.adherence < 78) {
     return {
@@ -310,6 +361,8 @@ export function createPatientFromOnboarding(form, mode = "active") {
   const createdAt = new Date().toISOString();
   const nextTrayDate = addDays(new Date(form.treatmentStart || createdAt), trayChangeDays);
   const isMinor = Number(form.patientAge || 0) < 18;
+  const lastAlignerIssued = Number(form.lastAlignerIssued || totalTrays);
+  const milestones = parseMilestones(form.milestones);
 
   return {
     id: `pt-${Date.now()}`,
@@ -322,7 +375,11 @@ export function createPatientFromOnboarding(form, mode = "active") {
     currentTray,
     totalTrays,
     trayChangeDays,
+    lastAlignerIssued,
     nextTray: formatDisplayDate(nextTrayDate),
+    nextTrayDate: nextTrayDate.toISOString(),
+    skippedDays: 0,
+    scheduleDelayDays: 0,
     wearTime: mode === "draft" ? "Pending" : "20.0 hrs/day",
     balanceDue,
     dueDate: balanceDue > 0 ? "Setup pending" : "Settled",
@@ -389,5 +446,29 @@ export function createPatientFromOnboarding(form, mode = "active") {
     requiredAngles: form.requiredAngles || "",
     photoCadence: form.photoCadence || "Weekly",
     paymentCadence: form.paymentCadence || "Monthly",
+    motivationCadence: form.motivationCadence || "Twice weekly",
+    treatmentPlanImage: form.treatmentPlanImage || "",
+    milestones,
   };
+}
+
+export function parseMilestones(value) {
+  if (!value?.trim()) return [];
+  return value
+    .split("\n")
+    .map((line, index) => {
+      const [trayPart, ...rest] = line.split(":");
+      const trayNumber = Number(trayPart.replace(/[^\d]/g, ""));
+      const detail = rest.join(":").trim();
+      if (!trayNumber || !detail) return null;
+      const [title, reason] = detail.split("-").map((part) => part.trim());
+      return {
+        id: `milestone-${index + 1}`,
+        tray: trayNumber,
+        title: title || `Visit before tray ${trayNumber}`,
+        reason: reason || "Clinical review",
+        status: "upcoming",
+      };
+    })
+    .filter(Boolean);
 }

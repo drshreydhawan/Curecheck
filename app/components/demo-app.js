@@ -52,9 +52,11 @@ function TopNav({ active }) {
 
 function ProgressRing({ value, label, sublabel, tone = "up" }) {
   return (
-    <div className={`progress-ring ${tone}`} style={{ "--progress": `${value}%` }}>
+    <div className={`progress-ring ${tone}`} style={{ "--progress": `${value}%` }} aria-label={label}>
       <div className="progress-ring-core">
         <strong>{value}%</strong>
+      </div>
+      <div className="progress-ring-caption">
         <span>{label}</span>
         {sublabel ? <small>{sublabel}</small> : null}
       </div>
@@ -76,7 +78,183 @@ function TimelineBars({ timeline }) {
   );
 }
 
-function PatientHeroCard({ patient, selectedId, patients, onSelect, locked = false }) {
+function buildPatientPlan(patient) {
+  const nextMilestone = patient.milestones?.find(
+    (milestone) => milestone.tray >= patient.currentTray && milestone.status !== "done",
+  );
+  const missingPhotos = patient.photos.filter((photo) => photo.status === "Missing").length;
+  const reviewPhotos = patient.photos.filter((photo) => photo.status === "Review").length;
+  const hasBalance = patient.balanceDue > 0;
+  const onLastIssuedAligner =
+    patient.lastAlignerIssued && patient.currentTray >= patient.lastAlignerIssued;
+  const hasScheduleDelay = (patient.scheduleDelayDays || 0) > 0;
+
+  if (hasScheduleDelay) {
+    return {
+      title: "Your schedule has been adjusted",
+      body: `A skipped day has shifted the aligner calendar by ${patient.scheduleDelayDays} day${patient.scheduleDelayDays > 1 ? "s" : ""}. Both you and the doctor now see the updated next tray date.`,
+      cta: "Review updated schedule",
+      tone: "review",
+    };
+  }
+
+  if (onLastIssuedAligner) {
+    return {
+      title: "You are on the last aligner currently issued",
+      body: "The clinic should review this case and release the next batch or book a recall visit before the next tray move.",
+      cta: "Request next batch",
+      tone: "urgent",
+    };
+  }
+
+  if (nextMilestone && nextMilestone.tray <= patient.currentTray + 1) {
+    return {
+      title: nextMilestone.title,
+      body: `${nextMilestone.reason}. This visit should happen before you move beyond tray ${nextMilestone.tray}.`,
+      cta: "Review visit details",
+      tone: "review",
+    };
+  }
+
+  if (missingPhotos > 0) {
+    return {
+      title: "Complete your photo check-in",
+      body: "Your doctor still needs all required angles before the next step in treatment.",
+      cta: "Upload remaining angles",
+      tone: "urgent",
+    };
+  }
+
+  if (reviewPhotos > 0) {
+    return {
+      title: "Your check-in is under review",
+      body: "Your latest photos are waiting for review. Keep wearing the aligners as advised.",
+      cta: "View submission status",
+      tone: "review",
+    };
+  }
+
+  if (hasBalance) {
+    return {
+      title: "Clear the current due amount",
+      body: "Keeping payments up to date helps the clinic plan trays, reviews, and follow-up smoothly.",
+      cta: "Review payment",
+      tone: "balance",
+    };
+  }
+
+  return {
+    title: "Stay on track until your next tray",
+    body: "Your progress looks steady. Keep wear time consistent and follow the next review schedule.",
+    cta: "View treatment plan",
+    tone: "calm",
+  };
+}
+
+function buildPatientChecklist(patient) {
+  const missingPhotos = patient.photos.filter((photo) => photo.status === "Missing").length;
+  const reviewPhotos = patient.photos.filter((photo) => photo.status === "Review").length;
+  const nextMilestone = patient.milestones?.find(
+    (milestone) => milestone.tray >= patient.currentTray && milestone.status !== "done",
+  );
+  const isOnLastIssued = patient.currentTray >= patient.lastAlignerIssued;
+
+  return [
+    {
+      id: "wear",
+      label: "Wear aligners as planned",
+      detail: patient.wearTime,
+      state: patient.adherence >= 85 ? "done" : "active",
+    },
+    {
+      id: "photos",
+      label: "Weekly photo check-in",
+      detail:
+        missingPhotos > 0
+          ? `${missingPhotos} angle${missingPhotos > 1 ? "s" : ""} still missing`
+          : reviewPhotos > 0
+            ? "Submitted and waiting for review"
+            : "All current angles submitted",
+      state: missingPhotos > 0 ? "active" : reviewPhotos > 0 ? "review" : "done",
+    },
+    {
+      id: "payment",
+      label: "Billing status",
+      detail: patient.balanceDue > 0 ? `${currency(patient.balanceDue)} due` : "No current due amount",
+      state: patient.balanceDue > 0 ? "active" : "done",
+    },
+    {
+      id: "recall",
+      label: "Next doctor milestone",
+      detail: nextMilestone
+        ? `Tray ${nextMilestone.tray}: ${nextMilestone.title}`
+        : "No doctor recall set right now",
+      state: nextMilestone && nextMilestone.tray <= patient.currentTray + 1 ? "review" : "done",
+    },
+    {
+      id: "aligner-stock",
+      label: "Aligner supply",
+      detail: isOnLastIssued
+        ? `You are on the last issued tray (${patient.lastAlignerIssued})`
+        : `Trays issued through ${patient.lastAlignerIssued}`,
+      state: isOnLastIssued ? "active" : "done",
+    },
+    {
+      id: "schedule",
+      label: "Schedule changes",
+      detail:
+        patient.scheduleDelayDays > 0
+          ? `${patient.scheduleDelayDays} skipped day${patient.scheduleDelayDays > 1 ? "s" : ""} recorded`
+          : "No skipped days affecting the tray calendar",
+      state: patient.scheduleDelayDays > 0 ? "review" : "done",
+    },
+  ];
+}
+
+function TreatmentTimeline({ patient }) {
+  const trays = Array.from({ length: patient.totalTrays || 1 }, (_, index) => index + 1);
+
+  return (
+    <div className="treatment-track">
+      <div className="treatment-track-line">
+        <div
+          className="treatment-track-progress"
+          style={{ width: `${Math.max(6, (patient.currentTray / (patient.totalTrays || 1)) * 100)}%` }}
+        />
+      </div>
+      <div className="treatment-track-steps">
+        {trays.map((tray) => {
+          const milestone = patient.milestones?.find((item) => item.tray === tray);
+          const isCurrent = tray === patient.currentTray;
+          const isIssuedLimit = tray === patient.lastAlignerIssued;
+          const isPast = tray < patient.currentTray;
+
+          return (
+            <div className="track-step" key={`${patient.id}-${tray}`}>
+              <div
+                className={[
+                  "track-node",
+                  isPast ? "past" : "",
+                  isCurrent ? "current" : "",
+                  isIssuedLimit ? "issued-limit" : "",
+                  milestone ? "milestone" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {tray}
+              </div>
+              {milestone ? <small>{milestone.title}</small> : null}
+              {isIssuedLimit ? <span>Last issued</span> : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function PatientHeroCard({ patient, locked = false }) {
   return (
     <article className="patient-hero-card">
       <div className="patient-hero-copy">
@@ -87,24 +265,10 @@ function PatientHeroCard({ patient, selectedId, patients, onSelect, locked = fal
           check-ins.
         </p>
 
-        {locked ? (
-          <div className="share-meta-row">
-            <span className="share-badge">Secure patient view</span>
-            <span className="share-badge">Case {patient.id}</span>
-          </div>
-        ) : (
-          <div className="selector-strip">
-            {patients.map((entry) => (
-              <button
-                className={`selector-chip ${entry.id === selectedId ? "active" : ""}`}
-                key={entry.id}
-                onClick={() => onSelect(entry.id)}
-              >
-                {entry.name.split(" ")[0]}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="share-meta-row">
+          <span className="share-badge">{locked ? "Secure patient view" : "Patient overview"}</span>
+          <span className="share-badge">Case {patient.id}</span>
+        </div>
 
         <div className="hero-badges">
           <span>{patient.phase}</span>
@@ -142,6 +306,12 @@ function PatientHeroCard({ patient, selectedId, patients, onSelect, locked = fal
   );
 }
 
+function getNextMilestone(patient) {
+  return patient.milestones?.find(
+    (milestone) => milestone.tray >= patient.currentTray && milestone.status !== "done",
+  );
+}
+
 function useSharedSelection(patients, preferredId) {
   const [selectedId, setSelectedId] = useState(preferredId || patients[0]?.id || "");
 
@@ -165,19 +335,35 @@ function useSharedSelection(patients, preferredId) {
 
 export function PatientExperience({ patientId, locked = false }) {
   const { patients, updatePatient } = useAppState();
-  const [selectedId, setSelectedId] = useSharedSelection(patients, patientId);
+  const fallbackPatientId = patientId || patients[0]?.id;
+  const [selectedId] = useSharedSelection(patients, fallbackPatientId);
   const [toast, setToast] = useState("Patient activity now shares the same case data as the doctor view.");
 
   const patient = patients.find((entry) => entry.id === selectedId) ?? patients[0];
+  const patientPlan = buildPatientPlan(patient ?? {});
+  const patientChecklist = patient ? buildPatientChecklist(patient) : [];
+  const trayProgress = patient ? Math.round((patient.currentTray / (patient.totalTrays || 1)) * 100) : 0;
+  const nextMilestone = patient ? getNextMilestone(patient) : null;
 
   if (!patient) {
     return null;
   }
 
   function markTrayChanged() {
+    if (patient.currentTray >= patient.lastAlignerIssued) {
+      setToast("This patient is already on the last aligner issued. The doctor should release the next batch before another tray change.");
+      return;
+    }
+
     updatePatient(selectedId, (entry) => {
       const nextTrayNumber = Math.min(entry.currentTray + 1, entry.totalTrays || entry.currentTray + 1);
-      const nextTrayDate = formatDisplayDate(addDays(new Date(), entry.trayChangeDays || 7));
+      const baseDate = entry.nextTrayDate ? new Date(entry.nextTrayDate) : new Date();
+      const nextTrayDateValue = addDays(baseDate, entry.trayChangeDays || 7);
+      const nextTrayDate = formatDisplayDate(nextTrayDateValue);
+      const updatedMilestones = (entry.milestones || []).map((milestone) =>
+        milestone.tray < nextTrayNumber ? { ...milestone, status: "done" } : milestone,
+      );
+      const lastIssuedReached = nextTrayNumber >= entry.lastAlignerIssued;
 
       return {
         ...entry,
@@ -186,19 +372,53 @@ export function PatientExperience({ patientId, locked = false }) {
         adherence: Math.min(99, entry.adherence + 2),
         phase: derivePhase(nextTrayNumber, entry.totalTrays || nextTrayNumber),
         nextTray: nextTrayDate,
-        highlight: `Tray ${nextTrayNumber} started successfully. Next review is now scheduled.`,
+        nextTrayDate: nextTrayDateValue.toISOString(),
+        highlight: lastIssuedReached
+          ? `Tray ${nextTrayNumber} started. This is the last aligner currently issued, so the clinic should prepare the next batch.`
+          : `Tray ${nextTrayNumber} started successfully. Next review is now scheduled.`,
+        milestones: updatedMilestones,
         nudges: [
           {
             id: `nudge-${Date.now()}`,
             time: "Now",
             title: "Tray change confirmed",
-            body: `Tray ${nextTrayNumber} has been logged. Continue wear as advised and complete the next check-in on schedule.`,
+            body: lastIssuedReached
+              ? `Tray ${nextTrayNumber} has been logged. This is the last aligner currently issued, so the clinic should review the next step.`
+              : `Tray ${nextTrayNumber} has been logged. Continue wear as advised and complete the next check-in on schedule.`,
           },
           ...entry.nudges,
         ].slice(0, 3),
       };
     });
     setToast("Tray change recorded. The updated schedule now appears in both patient and doctor views.");
+  }
+
+  function reportSkippedDay() {
+    updatePatient(selectedId, (entry) => {
+      const baseDate = entry.nextTrayDate ? new Date(entry.nextTrayDate) : new Date();
+      const shiftedDate = addDays(baseDate, 1);
+      const totalSkipped = (entry.skippedDays || 0) + 1;
+      const totalDelay = (entry.scheduleDelayDays || 0) + 1;
+
+      return {
+        ...entry,
+        nextTray: formatDisplayDate(shiftedDate),
+        nextTrayDate: shiftedDate.toISOString(),
+        skippedDays: totalSkipped,
+        scheduleDelayDays: totalDelay,
+        highlight: `A skipped day was recorded. The tray calendar is now shifted by ${totalDelay} day${totalDelay > 1 ? "s" : ""}.`,
+        nudges: [
+          {
+            id: `skip-${Date.now()}`,
+            time: "Now",
+            title: "Skipped day logged",
+            body: `One skipped day was recorded. The next tray date has moved to ${formatDisplayDate(shiftedDate)} for both patient and doctor views.`,
+          },
+          ...entry.nudges,
+        ].slice(0, 3),
+      };
+    });
+    setToast("Skipped day recorded. The next tray date and case schedule now reflect the delay on both sides.");
   }
 
   function payBalance() {
@@ -243,18 +463,72 @@ export function PatientExperience({ patientId, locked = false }) {
         <div className="workspace-main">
           <PatientHeroCard
             patient={patient}
-            selectedId={selectedId}
-            patients={patients}
-            onSelect={setSelectedId}
             locked={locked}
           />
 
-          <section className="patient-overview-grid">
-            <article className="glass-card emphasis-card">
+          <section className="patient-command-grid">
+            <article className={`glass-card patient-focus-card ${patientPlan.tone}`}>
+              <p className="eyebrow">Today&apos;s focus</p>
+              <h2>{patientPlan.title}</h2>
+              <p className="section-copy">{patientPlan.body}</p>
+
+              <div className="patient-inline-metrics">
+                <div>
+                  <span>Current tray</span>
+                  <strong>{patient.currentTray}</strong>
+                </div>
+                <div>
+                  <span>Next tray</span>
+                  <strong>{patient.nextTray}</strong>
+                </div>
+                <div>
+                  <span>Wear time</span>
+                  <strong>{patient.wearTime}</strong>
+                </div>
+                <div>
+                  <span>Last aligner issued</span>
+                  <strong>{patient.lastAlignerIssued}</strong>
+                </div>
+                <div>
+                  <span>Schedule delay</span>
+                  <strong>
+                    {patient.scheduleDelayDays > 0
+                      ? `${patient.scheduleDelayDays} day${patient.scheduleDelayDays > 1 ? "s" : ""}`
+                      : "On track"}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="patient-primary-actions">
+                <button className="action-button primary-action" onClick={uploadCheckIn}>
+                  Upload this week&apos;s photos
+                </button>
+                <button className="action-button ghost-action" onClick={markTrayChanged}>
+                  Log tray change
+                </button>
+                <button className="action-button ghost-action" onClick={reportSkippedDay}>
+                  Record skipped day
+                </button>
+                {patient.balanceDue > 0 ? (
+                  <button className="action-button ghost-action" onClick={payBalance}>
+                    Clear payment due
+                  </button>
+                ) : null}
+              </div>
+              {nextMilestone ? (
+                <div className="notice-card">
+                  <span>{`Doctor milestone before tray ${nextMilestone.tray}`}</span>
+                  <strong>{nextMilestone.title}</strong>
+                  <p>{nextMilestone.reason}</p>
+                </div>
+              ) : null}
+            </article>
+
+            <article className="glass-card patient-overview-card">
               <div className="emphasis-head">
                 <div>
-                  <p className="eyebrow">Today</p>
-                  <h2>What needs your attention</h2>
+                  <p className="eyebrow">Progress</p>
+                  <h2>Your treatment at a glance</h2>
                 </div>
                 <ProgressRing
                   value={patient.adherence}
@@ -264,44 +538,118 @@ export function PatientExperience({ patientId, locked = false }) {
                 />
               </div>
 
-              <div className="status-pills">
-                <span>Next tray {patient.nextTray}</span>
-                <span>{patient.vibe}</span>
-                <span>{patient.doctor}</span>
+              <div className="patient-journey-strip">
+                <div className="journey-bar">
+                  <div className="journey-fill" style={{ width: `${trayProgress}%` }} />
+                </div>
+              <div className="journey-meta">
+                  <span>{`Tray ${patient.currentTray} of ${patient.totalTrays || patient.currentTray}`}</span>
+                  <span>
+                    {patient.scheduleDelayDays > 0
+                      ? `${trayProgress}% through treatment • delayed ${patient.scheduleDelayDays} day${patient.scheduleDelayDays > 1 ? "s" : ""}`
+                      : `${trayProgress}% through active treatment`}
+                  </span>
+              </div>
               </div>
 
-              <div className="quick-action-grid">
-                <button className="quick-action primary" onClick={markTrayChanged}>
-                  <strong>Log tray change</strong>
-                  <p>Confirm the new aligner and update the treatment schedule.</p>
-                </button>
-                <button className="quick-action aqua" onClick={uploadCheckIn}>
-                  <strong>Upload photos</strong>
-                  <p>Share this week&apos;s guided photo check-in for doctor review.</p>
-                </button>
-                <button className="quick-action soft" onClick={payBalance}>
-                  <strong>Clear due</strong>
-                  <p>{patient.balanceDue > 0 ? currency(patient.balanceDue) : "Already settled"}</p>
-                </button>
+              <div className="patient-checklist">
+                {patientChecklist.map((item) => (
+                  <div className={`checklist-row ${item.state}`} key={item.id}>
+                    <div className="checklist-dot" />
+                    <div>
+                      <strong>{item.label}</strong>
+                      <p>{item.detail}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </article>
+          </section>
 
+          <section className="patient-support-grid">
             <article className="glass-card wear-card">
               <PanelHeader
                 eyebrow="Wear trend"
                 title={patient.wearTime}
-                body="A simple habit-tracker view keeps weekly wear progress easy to understand."
+                body="A simple weekly view makes progress easier to understand than a clinical chart."
               />
               <TimelineBars timeline={patient.timeline} />
             </article>
+
+            <article className="glass-card timeline-card">
+              <PanelHeader
+                eyebrow="Treatment timeline"
+                title={`Tray ${patient.currentTray} of ${patient.totalTrays}`}
+                body="Milestones, expected aligner changes, and the last aligner currently issued are all tracked here."
+              />
+              <TreatmentTimeline patient={patient} />
+            </article>
           </section>
 
-          <section className="story-grid">
+          <section className="patient-support-grid">
+            <article className="glass-card photo-guide-card">
+              <PanelHeader
+                eyebrow="Photo guide"
+                title="What your doctor needs"
+                body="Keep each angle clear, well lit, and close enough to review tooth movement."
+              />
+              <div className="angle-guide-list">
+                {patient.photos.map((photo) => (
+                  <div className="angle-guide-row" key={photo.id}>
+                    <div className={`mini-photo-chip ${photo.color}`} />
+                    <div>
+                      <strong>{photo.label}</strong>
+                      <p>{photo.status}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </article>
+            <article className="glass-card motivation-card">
+              <PanelHeader
+                eyebrow="Motivation plan"
+                title={patient.motivationCadence || "Twice weekly"}
+                body="Supportive reminders and practical follow-ups stay visible here."
+              />
+              <div className="motivation-stack">
+                <div className="motivation-row">
+                  <span>Current reminder style</span>
+                  <strong>{patient.whatsappTone}</strong>
+                </div>
+                <div className="motivation-row">
+                  <span>Last aligner alert</span>
+                  <strong>
+                    {patient.currentTray >= patient.lastAlignerIssued
+                      ? "Patient is on last supplied aligner"
+                      : `Alert at tray ${patient.lastAlignerIssued}`}
+                  </strong>
+                </div>
+                <div className="motivation-row">
+                  <span>Schedule adjustment</span>
+                  <strong>
+                    {patient.scheduleDelayDays > 0
+                      ? `${patient.scheduleDelayDays} skipped day${patient.scheduleDelayDays > 1 ? "s" : ""} logged`
+                      : "No skipped days logged"}
+                  </strong>
+                </div>
+                {patient.milestones?.length ? (
+                  <div className="motivation-row">
+                    <span>Next visit milestone</span>
+                    <strong>
+                      {nextMilestone?.title || "No upcoming milestone"}
+                    </strong>
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          </section>
+
+          <section className="story-grid patient-story-grid">
             <article className="glass-card wallet-card">
               <PanelHeader
                 eyebrow="Payments"
-                title="Clear balances and installments"
-                body="Keep due amounts visible without turning the app into a billing portal."
+                title="Billing without confusion"
+                body="See exactly what is paid, pending, and coming next."
               />
               <div className="ledger-list">
                 {patient.ledger.map((entry) => (
@@ -319,7 +667,7 @@ export function PatientExperience({ patientId, locked = false }) {
             <article className="glass-card social-card">
               <PanelHeader
                 eyebrow="Reminders"
-                title="WhatsApp-ready message tone"
+                title="How follow-up will feel"
                 body={patient.whatsappTone}
               />
               <div className="chat-stack">
@@ -337,8 +685,8 @@ export function PatientExperience({ patientId, locked = false }) {
           <article className="glass-card photo-review-card">
             <PanelHeader
               eyebrow="Weekly check-in"
-              title="Photo submission flow"
-              body="These uploads now feed the same review state used in the doctor dashboard."
+              title="Your latest submissions"
+              body="Submission states here match what the doctor sees on their side."
             />
             <div className="photo-grid">
               {patient.photos.map((photo) => (
@@ -363,27 +711,51 @@ export function PatientExperience({ patientId, locked = false }) {
               />
               <div className="share-link-card">
                 <span>Patient link</span>
-                <strong>{`/patient/${patient.id}`}</strong>
-                <p>Next step is moving this from local demo state into real authenticated case access.</p>
-              </div>
-            </article>
+                  <strong>{`/patient/${patient.id}`}</strong>
+                  <p>Next step is moving this from local demo state into real authenticated case access.</p>
+                </div>
+              </article>
           ) : null}
 
           <article className="glass-card side-kicker">
             <PanelHeader
-              eyebrow="Product principle"
-              title="One clear next step"
-              body="The patient experience should feel calm, direct, and progress-led."
+              eyebrow="Today"
+              title="Your current case summary"
+              body={patient.highlight}
             />
-            <ul className="bullet-list compact">
-              <li>Lead with the single highest-value action for the day.</li>
-              <li>Keep trust high with simple status language and clean visuals.</li>
-              <li>Let reminders feel supportive, not juvenile or robotic.</li>
-            </ul>
+              <div className="patient-mini-summary">
+              <div>
+                <span>Doctor</span>
+                <strong>{patient.doctor}</strong>
+              </div>
+              <div>
+                <span>Vibe</span>
+                <strong>{patient.vibe}</strong>
+              </div>
+              <div>
+                <span>Due now</span>
+                <strong>{patient.balanceDue > 0 ? currency(patient.balanceDue) : "None"}</strong>
+              </div>
+              <div>
+                <span>Last issued</span>
+                <strong>{`Tray ${patient.lastAlignerIssued}`}</strong>
+              </div>
+              <div>
+                <span>Delay</span>
+                <strong>
+                  {patient.scheduleDelayDays > 0
+                    ? `${patient.scheduleDelayDays} day${patient.scheduleDelayDays > 1 ? "s" : ""}`
+                    : "None"}
+                </strong>
+              </div>
+            </div>
           </article>
 
           <article className="glass-card side-toast">
             <PanelHeader eyebrow="Live state" title="Case sync" body={toast} />
+            <button className="action-button soft-inline" onClick={payBalance}>
+              Review payment status
+            </button>
           </article>
         </aside>
       </section>
@@ -409,6 +781,7 @@ export function DoctorExperience() {
     () => doctorPatients.slice(0, 3).map((entry) => ({ patient: entry, priority: buildPatientPriority(entry) })),
     [doctorPatients],
   );
+  const nextMilestone = patient ? getNextMilestone(patient) : null;
 
   if (!patient) {
     return null;
@@ -455,7 +828,7 @@ export function DoctorExperience() {
             <p className="eyebrow">Doctor app</p>
             <h1 className="route-title">Today&apos;s caseload</h1>
             <p className="hero-text">
-              Prioritized patients first, full review second.
+              Start with what needs action now.
             </p>
 
             <div className="sidebar-cta-row">
@@ -547,7 +920,13 @@ export function DoctorExperience() {
               <div className="status-pills">
                 <span>{patient.wearTime}</span>
                 <span>Next tray {patient.nextTray}</span>
-                <span>{currency(patient.balanceDue)}</span>
+                <span>{patient.balanceDue > 0 ? currency(patient.balanceDue) : "Paid up"}</span>
+                <span>{`Last issued ${patient.lastAlignerIssued}`}</span>
+                <span>
+                  {patient.scheduleDelayDays > 0
+                    ? `Delayed ${patient.scheduleDelayDays} day${patient.scheduleDelayDays > 1 ? "s" : ""}`
+                    : "On schedule"}
+                </span>
               </div>
               <div className="share-link-card compact">
                 <span>Patient route</span>
@@ -620,6 +999,46 @@ export function DoctorExperience() {
           <section className="doctor-board-grid">
             <article className="glass-card">
               <PanelHeader
+                eyebrow="Treatment timeline"
+                title="Expected tray journey"
+                body="Tray moves, recall milestones, and issued limits stay on one shared track."
+              />
+              <TreatmentTimeline patient={patient} />
+              {nextMilestone ? (
+                <div className="notice-card compact">
+                  <span>{`Next milestone: tray ${nextMilestone.tray}`}</span>
+                  <strong>{nextMilestone.title}</strong>
+                  <p>{nextMilestone.reason}</p>
+                </div>
+              ) : null}
+              {patient.scheduleDelayDays > 0 ? (
+                <div className="notice-card compact">
+                  <span>Schedule offset</span>
+                  <strong>{`Calendar shifted by ${patient.scheduleDelayDays} day${patient.scheduleDelayDays > 1 ? "s" : ""}`}</strong>
+                  <p>{`Patient logged ${patient.skippedDays} skipped day${patient.skippedDays > 1 ? "s" : ""}. Next tray is now due on ${patient.nextTray}.`}</p>
+                </div>
+              ) : null}
+            </article>
+
+            <article className="glass-card">
+              <PanelHeader
+                eyebrow="Treatment plan"
+                title="Uploaded reference"
+                body="This is where the doctor can keep a visual treatment-plan reference for the case."
+              />
+              {patient.treatmentPlanImage ? (
+                <div className="plan-image-card">
+                  <img alt="Treatment plan" src={patient.treatmentPlanImage} />
+                </div>
+              ) : (
+                <div className="plan-image-empty">No treatment plan image uploaded yet.</div>
+              )}
+            </article>
+          </section>
+
+          <section className="doctor-board-grid">
+            <article className="glass-card">
+              <PanelHeader
                 eyebrow="Message strategy"
                 title="Recommended reminder tone"
                 body={patient.recoveryPrompt}
@@ -673,7 +1092,11 @@ const onboardingSeed = {
   reminderTone: "Warm + hype",
   reminderTime: "19:30",
   photoCadence: "Weekly",
+  motivationCadence: "Twice weekly",
+  lastAlignerIssued: "12",
   requiredAngles: "Front, left bite, right bite, upper occlusal, lower occlusal",
+  milestones: "Tray 6: Review visit - IPR and fit check\nTray 12: Recall visit - Pick up next aligner batch",
+  treatmentPlanImage: "",
   notes: "Patient is motivated by visible progress. Guardian summary is not required.",
 };
 
@@ -709,6 +1132,17 @@ export function DoctorOnboardingExperience() {
   function updateField(event) {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
+  }
+
+  function handlePlanImageUpload(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((current) => ({ ...current, treatmentPlanImage: String(reader.result || "") }));
+    };
+    reader.readAsDataURL(file);
   }
 
   function savePatient(mode) {
@@ -855,6 +1289,11 @@ export function DoctorOnboardingExperience() {
                   </select>
                 </label>
                 <label className="field">
+                  <span>Last aligner issued</span>
+                  <small>Patient should be alerted on this tray so the clinic can prepare more trays</small>
+                  <input name="lastAlignerIssued" value={form.lastAlignerIssued} onChange={updateField} />
+                </label>
+                <label className="field">
                   <span>Treatment start</span>
                   <small>Anchor date for the case timeline</small>
                   <input
@@ -932,6 +1371,26 @@ export function DoctorOnboardingExperience() {
                     <option>Every 10 days</option>
                     <option>On tray switch only</option>
                   </select>
+                </label>
+                <label className="field field-wide">
+                  <span>Motivation cadence</span>
+                  <small>How often the platform should send supportive motivation messages</small>
+                  <select name="motivationCadence" value={form.motivationCadence} onChange={updateField}>
+                    <option>Weekly</option>
+                    <option>Twice weekly</option>
+                    <option>Three times weekly</option>
+                    <option>On missed wear only</option>
+                  </select>
+                </label>
+                <label className="field field-wide">
+                  <span>Recall milestones</span>
+                  <small>Format each line like: Tray 6: Review visit - IPR and fit check</small>
+                  <textarea name="milestones" value={form.milestones} onChange={updateField} rows={4} />
+                </label>
+                <label className="field field-wide">
+                  <span>Treatment plan image</span>
+                  <small>Upload a visual reference for the planned treatment sequence</small>
+                  <input type="file" accept="image/*" onChange={handlePlanImageUpload} />
                 </label>
                 <label className="field field-wide">
                   <span>Required photo angles</span>

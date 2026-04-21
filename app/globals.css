@@ -562,10 +562,275 @@ button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.patient-command-grid,
+.patient-support-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.patient-story-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .emphasis-card {
   background:
     radial-gradient(circle at 10% 10%, rgba(149, 213, 255, 0.28), transparent 30%),
     linear-gradient(160deg, rgba(255, 252, 248, 0.86), rgba(255, 247, 239, 0.86));
+}
+
+.patient-focus-card {
+  background:
+    radial-gradient(circle at top left, rgba(149, 213, 255, 0.24), transparent 28%),
+    linear-gradient(160deg, rgba(255, 252, 248, 0.88), rgba(248, 246, 255, 0.84));
+}
+
+.patient-focus-card.urgent {
+  background:
+    radial-gradient(circle at top left, rgba(240, 97, 82, 0.18), transparent 24%),
+    linear-gradient(160deg, rgba(255, 248, 246, 0.92), rgba(255, 241, 237, 0.9));
+}
+
+.patient-focus-card.review {
+  background:
+    radial-gradient(circle at top left, rgba(255, 201, 94, 0.22), transparent 24%),
+    linear-gradient(160deg, rgba(255, 252, 242, 0.92), rgba(255, 246, 227, 0.9));
+}
+
+.patient-focus-card.balance {
+  background:
+    radial-gradient(circle at top left, rgba(255, 176, 139, 0.24), transparent 24%),
+    linear-gradient(160deg, rgba(255, 249, 243, 0.92), rgba(255, 238, 224, 0.9));
+}
+
+.patient-focus-card.calm {
+  background:
+    radial-gradient(circle at top left, rgba(110, 241, 200, 0.2), transparent 24%),
+    linear-gradient(160deg, rgba(247, 255, 251, 0.92), rgba(239, 250, 247, 0.9));
+}
+
+.patient-inline-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.patient-inline-metrics > div,
+.patient-mini-summary > div {
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(22, 18, 23, 0.05);
+}
+
+.patient-inline-metrics span,
+.patient-mini-summary span {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.patient-inline-metrics strong,
+.patient-mini-summary strong {
+  display: block;
+  margin-top: 8px;
+  font-family: "Arial Black", "Avenir Next Condensed", sans-serif;
+  font-size: 1.2rem;
+  letter-spacing: -0.04em;
+}
+
+.patient-primary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.notice-card {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: rgba(16, 36, 62, 0.06);
+  border: 1px solid rgba(16, 36, 62, 0.08);
+}
+
+.notice-card.compact {
+  margin-top: 16px;
+}
+
+.notice-card span,
+.motivation-row span {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.notice-card strong,
+.motivation-row strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+
+.notice-card p,
+.motivation-row p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.patient-overview-card {
+  background: rgba(255, 251, 246, 0.9);
+}
+
+.patient-journey-strip {
+  margin-top: 16px;
+}
+
+.journey-bar {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(22, 18, 23, 0.08);
+  overflow: hidden;
+}
+
+.journey-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1f6cff, #6ef1c8);
+}
+
+.journey-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.patient-checklist {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.checklist-row {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(22, 18, 23, 0.05);
+}
+
+.checklist-row strong {
+  display: block;
+}
+
+.checklist-row p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.checklist-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  margin-top: 3px;
+  background: rgba(22, 18, 23, 0.12);
+}
+
+.checklist-row.done .checklist-dot {
+  background: var(--green);
+}
+
+.checklist-row.review .checklist-dot {
+  background: var(--gold);
+}
+
+.checklist-row.active .checklist-dot {
+  background: #215be4;
+}
+
+.photo-guide-card {
+  background: rgba(255, 251, 246, 0.9);
+}
+
+.angle-guide-list {
+  display: grid;
+  gap: 10px;
+}
+
+.angle-guide-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(22, 18, 23, 0.05);
+}
+
+.angle-guide-row strong {
+  display: block;
+}
+
+.angle-guide-row p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.mini-photo-chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.mini-photo-chip.peach {
+  background: #ff9b72;
+}
+
+.mini-photo-chip.blue {
+  background: #7fa5ff;
+}
+
+.mini-photo-chip.mint {
+  background: #5de8c1;
+}
+
+.mini-photo-chip.rose {
+  background: #ff93a6;
+}
+
+.mini-photo-chip.sun {
+  background: #ffb84d;
+}
+
+.mini-photo-chip.violet {
+  background: #b094ff;
+}
+
+.patient-mini-summary {
+  display: grid;
+  gap: 12px;
+}
+
+.soft-inline {
+  width: 100%;
+  margin-top: 14px;
+  background: rgba(22, 18, 23, 0.06);
+  color: var(--ink);
 }
 
 .emphasis-head {
@@ -579,38 +844,35 @@ button {
   --progress: 0%;
   display: grid;
   place-items: center;
+  gap: 12px;
   width: 162px;
-  aspect-ratio: 1;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.96) 46%, transparent 47%),
-    conic-gradient(from -90deg, var(--ring-color) var(--progress), rgba(22, 18, 23, 0.08) 0);
+  justify-items: center;
 }
 
 .progress-ring.up {
-  --ring-color: linear-gradient(135deg, #21b67d, #6ef1c8);
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.96) 46%, transparent 47%),
-    conic-gradient(from -90deg, #21b67d var(--progress), rgba(22, 18, 23, 0.08) 0);
+  --ring-tone: #21b67d;
 }
 
 .progress-ring.steady {
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.96) 46%, transparent 47%),
-    conic-gradient(from -90deg, #f3aa34 var(--progress), rgba(22, 18, 23, 0.08) 0);
+  --ring-tone: #f3aa34;
 }
 
 .progress-ring.down {
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.96) 46%, transparent 47%),
-    conic-gradient(from -90deg, #f06152 var(--progress), rgba(22, 18, 23, 0.08) 0);
+  --ring-tone: #f06152;
 }
 
 .progress-ring-core {
   display: grid;
+  place-items: center;
   justify-items: center;
   gap: 2px;
+  width: 162px;
+  aspect-ratio: 1;
+  border-radius: 999px;
   text-align: center;
+  background:
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.98) 48%, transparent 49%),
+    conic-gradient(from -90deg, var(--ring-tone) var(--progress), rgba(22, 18, 23, 0.08) 0);
 }
 
 .progress-ring-core strong {
@@ -619,7 +881,18 @@ button {
   letter-spacing: -0.06em;
 }
 
-.progress-ring-core small {
+.progress-ring-caption {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.progress-ring-caption span {
+  color: var(--ink);
+}
+
+.progress-ring-caption small {
   color: var(--muted);
   font-size: 0.84rem;
 }
@@ -671,6 +944,120 @@ button {
   gap: 12px;
   align-items: end;
   min-height: 190px;
+}
+
+.timeline-card,
+.motivation-card,
+.plan-image-card,
+.plan-image-empty {
+  background: var(--card-strong);
+}
+
+.motivation-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.motivation-row {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(22, 18, 23, 0.05);
+}
+
+.treatment-track {
+  display: grid;
+  gap: 16px;
+}
+
+.treatment-track-line {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(22, 18, 23, 0.08);
+  overflow: hidden;
+}
+
+.treatment-track-progress {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1f6cff, #6ef1c8);
+}
+
+.treatment-track-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+  gap: 12px;
+}
+
+.track-step {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.track-node {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: rgba(22, 18, 23, 0.08);
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.track-node.past {
+  background: rgba(33, 91, 228, 0.16);
+  color: #215be4;
+}
+
+.track-node.current {
+  background: linear-gradient(145deg, #162334, #304b67);
+  color: white;
+}
+
+.track-node.milestone {
+  box-shadow: 0 0 0 3px rgba(255, 201, 94, 0.28);
+}
+
+.track-node.issued-limit {
+  border: 2px solid rgba(240, 97, 82, 0.5);
+}
+
+.track-step small,
+.track-step span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.plan-image-card {
+  overflow: hidden;
+  border-radius: 24px;
+  min-height: 220px;
+  border: 1px solid rgba(22, 18, 23, 0.06);
+}
+
+.plan-image-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  object-fit: cover;
+}
+
+.plan-image-empty {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 24px;
+  border-radius: 24px;
+  border: 1px dashed rgba(22, 18, 23, 0.12);
+  color: var(--muted);
+  text-align: center;
 }
 
 .timeline-bar {
@@ -1354,6 +1741,9 @@ button {
   .patient-hero-card,
   .doctor-spotlight-card,
   .onboarding-hero,
+  .patient-command-grid,
+  .patient-support-grid,
+  .patient-story-grid,
   .patient-overview-grid,
   .story-grid,
   .doctor-board-grid,
@@ -1368,6 +1758,7 @@ button {
   .photo-grid,
   .quick-action-grid,
   .doctor-stat-grid,
+  .patient-inline-metrics,
   .form-grid,
   .steps-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1418,10 +1809,15 @@ button {
   .photo-grid,
   .quick-action-grid,
   .doctor-stat-grid,
+  .patient-inline-metrics,
   .timeline-bars,
   .form-grid,
   .steps-grid {
     grid-template-columns: 1fr;
+  }
+
+  .journey-meta {
+    flex-direction: column;
   }
 
   .onboarding-footer-card {
@@ -1458,6 +1854,26 @@ button {
 
   .progress-ring {
     width: 132px;
+  }
+
+  .progress-ring-core {
+    width: 132px;
+  }
+
+  .patient-primary-actions,
+  .onboarding-footer-actions,
+  .sidebar-cta-row {
+    width: 100%;
+  }
+
+  .patient-primary-actions > *,
+  .onboarding-footer-actions > *,
+  .sidebar-cta-row > * {
+    width: 100%;
+  }
+
+  .treatment-track-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .doctor-sidebar-card .hero-text,
